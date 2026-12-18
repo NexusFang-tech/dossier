@@ -10,7 +10,7 @@
 
 ![100% client-side](https://img.shields.io/badge/runs-100%25%20in%20your%20browser-0c1622?style=flat-square)
 ![No tracking](https://img.shields.io/badge/analytics-none-ff4f3f?style=flat-square)
-![Zero dependencies](https://img.shields.io/badge/dependencies-zero-0c1622?style=flat-square)
+![No third-party requests](https://img.shields.io/badge/third--party%20requests-zero-0c1622?style=flat-square)
 ![License: MIT](https://img.shields.io/badge/license-MIT-0c1622?style=flat-square)
 
 </div>
@@ -29,7 +29,7 @@ Most people think "private browsing" or "I cleared my cookies" makes them anonym
 - **Fixes for *your* browser.** Specific, current steps for Chrome, Edge, Firefox, Safari, Brave and Opera, with a checklist that's remembered on your device.
 - **Watch your score drop.** Dossier remembers your last score locally, so after applying fixes you can re-run and see the difference.
 - **Challenge a friend.** Share a link that carries only your score and print pattern. Your friend sees both fingerprints side by side.
-- **Save your card.** Export a 1080×1350 fingerprint card image for social posts.
+- **Save your card.** Export a 1080×1350 fingerprint card as a PNG, or as an **animated GIF** where the scan sweeps down, the score ticks up and the stamp slams in. GIFs autoplay on X.
 
 <p align="center"><img src="docs/screenshot.png" alt="Dossier screenshot: capture log beside a generated fingerprint card stamped TRACEABLE" width="90%"></p>
 
@@ -58,7 +58,7 @@ Everything is standard web APIs that any site can call without asking you.
 
 ## Privacy promise
 
-- **No backend.** Dossier is one static HTML file with no external scripts, fonts or analytics. It never sends your data anywhere. Read the source: there's no `fetch`, no third-party requests, no cookies.
+- **No backend.** Dossier is a static page with no external scripts, fonts or analytics. It never sends your data anywhere. Read the source: there's no `fetch`, no third-party requests, no cookies.
 - **Your IP isn't collected.** With no backend, Dossier's code never sees your IP address. (GitHub Pages, which serves the file, sees it like any web host does.) Most sites log it, and the page explains why that matters.
 - **Shares are minimal.** Challenge links and posts carry only your score (one number) and a 32-bit print seed. None of the raw details are shared.
 - **Local storage only.** Your checklist ticks and score history stay in your browser's `localStorage`. Clear site data to wipe them.
@@ -71,7 +71,7 @@ cd dossier
 python3 -m http.server 8080   # or just open index.html
 ```
 
-No build step. No dependencies. One file.
+No build step. One page, plus a vendored GIF encoder.
 
 ## Contributing
 
@@ -86,7 +86,7 @@ Please keep Dossier dependency-free and 100% client-side.
 
 ## Credits
 
-Built by **Matt Keith** ([@NexusFang-tech](https://github.com/NexusFang-tech)) as part of a growing collection of practical, free security tools. Inspired by the EFF's [Cover Your Tracks](https://coveryourtracks.eff.org/) and [AmIUnique](https://amiunique.org/).
+Built by **Matt Keith** ([@NexusFang-tech](https://github.com/NexusFang-tech)) as part of a growing collection of practical, free security tools. Animated cards are encoded with [gifenc](https://github.com/mattdesl/gifenc) by Matt DesLauriers (MIT), vendored in `vendor/` and loaded only when you ask for a GIF. Inspired by the EFF's [Cover Your Tracks](https://coveryourtracks.eff.org/) and [AmIUnique](https://amiunique.org/).
 
 If Dossier made you rethink your browser settings, a ⭐ helps other people find it.
 

@@ -233,7 +233,8 @@ a{color:var(--ink)}
     <div class="acts">
       <a class="btn pri" id="postX" href="https://x.com/intent/post" target="_blank" rel="noopener">Post my score on X</a>
       <button id="challenge">Copy challenge link</button>
-      <button id="saveCard">Save my fingerprint card</button>
+      <button id="saveGif">Save animated card (GIF)</button>
+      <button id="saveCard">Save card (PNG)</button>
       <button id="copy">Copy result text</button>
       <button id="again">Re-run the capture</button>
     </div>
@@ -415,6 +416,13 @@ async function capture(){
   await wait(700);$('stamp').classList.add('on');
 }
 
+/* ---------- count-up (numbers tick to their value) ---------- */
+function countUp(set,to,done){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){set(to);done&&done();return}
+  const t0=performance.now(),dur=1100;
+  const f=now=>{const k=Math.min(1,(now-t0)/dur),e=1-(1-k)**3;set(to*e);if(k<1)requestAnimationFrame(f);else{set(to);done&&done()}};
+  requestAnimationFrame(f);
+}
 /* ---------- uniqueness ---------- */
 function score(){
   const S=[
@@ -436,8 +444,7 @@ function score(){
   ];
   const raw=S.reduce((a,s)=>a+s[1],0),bits=Math.round(raw*.6*10)/10,odds=2**bits;
   RESULT={bits,odds};setTimeout(updateLinks);
-  $('fbits').textContent=bits+' bits';$('fodds').textContent=big(odds);
-  $('bitsBig').innerHTML=esc(bits)+'<small>bits</small>';
+  countUp(v=>{$('fbits').textContent=v.toFixed(1)+' bits';$('fodds').textContent=big(2**v);$('bitsBig').innerHTML=esc(v.toFixed(1))+'<small>bits</small>'},bits,()=>{$('fodds').textContent=big(odds)});
   $('stampsub').textContent=`1 in ${big(odds)}`;
   $('verdict').textContent=bits>=33?`That's enough to single out this browser among everyone online, about 5.5 billion people, without a single cookie.`:bits>=25?`That narrows you to roughly 1 in ${big(odds)} browsers. In a city, a few clues more and you're one person.`:`Better than most. You blend into a crowd of about 1 in ${big(odds)} browsers.`;
   const mx=Math.max(...S.map(s=>s[1]));
@@ -597,14 +604,19 @@ $('challenge').addEventListener('click',async()=>{
   try{await navigator.clipboard.writeText(u);$('copied').textContent='Challenge link copied. Whoever opens it sees your print next to theirs.'}catch(e){$('copied').textContent=u}
 });
 
-/* ---------- fingerprint card image ---------- */
-$('saveCard').addEventListener('click',async()=>{
-  if(!RESULT)return;
-  const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
-  try{await document.fonts.ready}catch(e){}
-  const C='"IBM Plex Sans Condensed","Arial Narrow",sans-serif',M='"IBM Plex Mono",ui-monospace,monospace',S='"IBM Plex Sans",system-ui,sans-serif';
+/* ---------- fingerprint card image (PNG + animated GIF) ---------- */
+const FONT={C:'"IBM Plex Sans Condensed","Arial Narrow",sans-serif',M:'"IBM Plex Mono",ui-monospace,monospace',S:'"IBM Plex Sans",system-ui,sans-serif'};
+async function printImage(){
+  const svg=new XMLSerializer().serializeToString($('print')).replace('<svg','<svg width="600" height="720"');
+  const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+  try{await img.decode()}catch(e){}
+  return img;
+}
+/* t: reveal 0..1 (print drawn top-down with a scan beam), stamp 0..1 (stamp slams in), count 0..1 (score ticks up) */
+function drawCard(x,img,t={reveal:1,stamp:1,count:1}){
+  const {C,M,S}=FONT,W=1080,H=1350,ease=k=>1-(1-k)**3;
   x.fillStyle='#0c1622';x.fillRect(0,0,W,H);
-  x.fillStyle='#e9eef3';x.font=`700 84px ${C}`;x.fillText('Case file: you',80,150);
+  x.textAlign='left';x.fillStyle='#e9eef3';x.font=`700 84px ${C}`;x.fillText('Case file: you',80,150);
   x.fillStyle='#9db0c2';x.font=`400 30px ${S}`;x.fillText('What my browser gives away to every website',80,200);
   x.save();x.translate(540,770);x.rotate(.015);
   x.fillStyle='#000a';x.fillRect(-372,-478,760,980);
@@ -612,19 +624,60 @@ $('saveCard').addEventListener('click',async()=>{
   x.fillStyle='#14202c';x.fillRect(-340,-410,680,3);x.fillRect(-340,330,680,3);
   x.font=`400 28px ${S}`;x.fillStyle='#3a4652';x.fillText('Subject fingerprint',-340,-430);
   x.font=`600 30px ${M}`;x.fillStyle='#14202c';x.textAlign='right';x.fillText(D.id,340,-430);
-  const svg=new XMLSerializer().serializeToString($('print')).replace('<svg','<svg width="600" height="720"');
-  const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
-  try{await img.decode();x.drawImage(img,-300,-390,600,720)}catch(e){}
+  const r=Math.max(0,Math.min(1,t.reveal)),top=-390,h=720*r;
+  if(img&&h>0){x.save();x.beginPath();x.rect(-300,top,600,h);x.clip();x.drawImage(img,-300,top,600,720);x.restore()}
+  if(r>0&&r<1){const y=top+h,g=x.createLinearGradient(0,y-46,0,y+6);g.addColorStop(0,'#ff4f3f00');g.addColorStop(1,'#ff4f3fcc');x.fillStyle=g;x.fillRect(-320,y-46,640,52);x.fillStyle='#ff4f3f';x.fillRect(-320,y+4,640,4)}
+  const bits=Math.round(RESULT.bits*ease(Math.min(1,t.count))*10)/10;
   x.textAlign='left';x.font=`400 28px ${S}`;x.fillStyle='#3a4652';x.fillText('Identifying signal',-340,385);x.fillText('Roughly one in',-340,435);
-  x.textAlign='right';x.font=`600 34px ${M}`;x.fillStyle='#14202c';x.fillText(RESULT.bits+' bits',340,385);x.fillText(big(RESULT.odds),340,435);
+  x.textAlign='right';x.font=`600 34px ${M}`;x.fillStyle='#14202c';x.fillText(bits.toFixed(1)+' bits',340,385);x.fillText(t.count>=1?big(RESULT.odds):big(2**bits),340,435);
   x.restore();
-  x.save();x.translate(800,820);x.rotate(-.24);x.strokeStyle='#ff4f3f';x.lineWidth=7;x.fillStyle='#f3f1eadd';
-  x.beginPath();x.roundRect(-150,-62,300,124,12);x.fill();x.stroke();
-  x.fillStyle='#ff4f3f';x.textAlign='center';x.font=`700 44px ${C}`;x.fillText("TRACEABLE",0,2);x.font=`600 24px ${M}`;x.fillText('1 in '+big(RESULT.odds),0,42);x.restore();
+  if(t.stamp>0){const k=Math.min(1,t.stamp),sc=1+.9*(1-ease(k));
+    x.save();x.globalAlpha=Math.min(1,k*1.6);x.translate(800,820);x.rotate(-.24);x.scale(sc,sc);x.strokeStyle='#ff4f3f';x.lineWidth=7;x.fillStyle='#f3f1eadd';
+    x.beginPath();x.roundRect(-150,-62,300,124,12);x.fill();x.stroke();
+    x.fillStyle='#ff4f3f';x.textAlign='center';x.font=`700 44px ${C}`;x.fillText('TRACEABLE',0,2);x.font=`600 24px ${M}`;x.fillText('1 in '+big(RESULT.odds),0,42);x.restore()}
   x.textAlign='center';x.fillStyle='#9db0c2';x.font=`500 28px ${S}`;x.fillText('Check yours: nexusfang-tech.github.io/dossier',540,1310);
-  const url=c.toDataURL('image/png');
+}
+function offer(url,ext,label){
   $('cardImg').src=url;$('cardOut').hidden=false;
-  try{const a=document.createElement('a');a.href=url;a.download='dossier-'+D.id.replace(/·/g,'')+'.png';document.body.appendChild(a);a.click();a.remove()}catch(e){}
+  try{const a=document.createElement('a');a.href=url;a.download='dossier-'+D.id.replace(/·/g,'')+'.'+ext;document.body.appendChild(a);a.click();a.remove()}catch(e){}
+  $('copied').textContent=label;
+}
+$('saveCard').addEventListener('click',async()=>{
+  if(!RESULT)return;
+  try{await document.fonts.ready}catch(e){}
+  const c=document.createElement('canvas');c.width=1080;c.height=1350;
+  drawCard(c.getContext('2d'),await printImage());
+  offer(c.toDataURL('image/png'),'png','Card saved as an image.');
+});
+function loadGifenc(){
+  if(window.gifenc)return Promise.resolve(window.gifenc);
+  return new Promise((ok,no)=>{const s=document.createElement('script');s.src='vendor/gifenc.js';s.onload=()=>ok(window.gifenc);s.onerror=()=>no(new Error('Could not load the GIF encoder'));document.head.appendChild(s)});
+}
+$('saveGif').addEventListener('click',async()=>{
+  if(!RESULT)return;
+  const btn=$('saveGif'),label=btn.textContent;btn.disabled=true;
+  try{
+    const {GIFEncoder,quantize,applyPalette}=await loadGifenc();
+    try{await document.fonts.ready}catch(e){}
+    const img=await printImage(),W=540,H=675;
+    const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});
+    const frame=t=>{x.setTransform(.5,0,0,.5,0,0);drawCard(x,img,t);return x.getImageData(0,0,W,H).data};
+    const plan=[];
+    for(let i=0;i<=26;i++)plan.push([{reveal:i/26,stamp:0,count:i/26},55]);
+    for(let i=1;i<=7;i++)plan.push([{reveal:1,stamp:i/7,count:1},45]);
+    plan.push([{reveal:1,stamp:1,count:1},3200]);
+    const palette=quantize(frame({reveal:.6,stamp:1,count:1}),128,{format:'rgb565'});
+    const gif=GIFEncoder();
+    for(let i=0;i<plan.length;i++){
+      btn.textContent=`Rendering ${Math.round(i/plan.length*100)}%`;
+      const px=frame(plan[i][0]);gif.writeFrame(applyPalette(px,palette,'rgb565'),W,H,{palette,delay:plan[i][1]});
+      if(i%4===0)await new Promise(r=>setTimeout(r));
+    }
+    gif.finish();
+    const url=URL.createObjectURL(new Blob([gif.bytes()],{type:'image/gif'}));
+    offer(url,'gif','Animated card saved. GIFs autoplay on X.');
+  }catch(e){$('copied').textContent=e.message}
+  finally{btn.disabled=false;btn.textContent=label}
 });
 
 /* ---------- share ---------- */
